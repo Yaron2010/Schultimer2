@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Schul-Timer 7B</title>
+    <style>
+        body {
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            transition: background 1.5s ease-in-out; /* Weicher Bildwechsel */
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: white; 
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.9);
+            overflow: hidden;
+        }
+
+        /* Uhrzeit oben rechts */
+        #uhrzeit {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            font-size: 2.2rem;
+            font-weight: bold;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 10px 20px;
+            border-radius: 15px;
+        }
+
+        /* Sommerferien oben Mitte */
+        #ferien-counter {
+            position: absolute;
+            top: 30px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            border: 2px solid white;
+            white-space: nowrap;
+        }
+
+        /* Datum über dem großen Timer */
+        #datum-tag { 
+            font-size: 2rem; 
+            margin-bottom: 10px; 
+            opacity: 0.9; 
+        }
+
+        /* Der Timer-Label (z.B. "Lektion endet in") */
+        #timer-label { 
+            font-size: 1.5rem; 
+            margin-bottom: 5px; 
+            font-weight: bold; 
+            text-transform: uppercase; 
+        }
+
+        /* GROSSER TIMER IN DER MITTE */
+        #countdown { 
+            font-size: 12rem; 
+            font-weight: bold; 
+            line-height: 0.9; 
+            margin-bottom: 20px; 
+        }
+
+        /* Lektionen UNTEN RECHTS */
+        #status-info {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            text-align: right;
+            border-right: 5px solid white;
+            padding-right: 25px;
+            background: rgba(0,0,0,0.4);
+            padding: 20px;
+            border-radius: 15px 0 0 15px;
+        }
+
+        .label { font-weight: bold; font-size: 1rem; opacity: 0.7; display: block; text-transform: uppercase; }
+        .subject-name { font-size: 2.2rem; font-weight: bold; display: block; }
+    </style>
+</head>
+<body>
+
+    <div id="uhrzeit">00:00</div>
+    
+    <div id="ferien-counter">☀️ Sommerferien: <span id="ferien-text">---</span></div>
+
+    <div id="datum-tag">Wird geladen...</div>
+    <div id="timer-label">Status</div>
+    <div id="countdown">00:00</div>
+
+    <div id="status-info">
+        <div><span class="label">Aktuell:</span> <span id="current-subject" class="subject-name">-</span></div>
+        <div style="margin-top: 15px;"><span class="label">Nächste:</span> <span id="next-subject" class="subject-name">-</span></div>
+    </div>
+
+    <script>
+        // --- BILDER ---
+        // Hier deine Dateinamen eintragen
+        const images = ['bild1.jpg', 'bild2.jpg', 'bild3.jpg', 'bild4.jpg', 'bild5.jpg']; 
+        
+        function changeBackground() {
+            const randomIndex = Math.floor(Math.random() * images.length);
+            document.body.style.backgroundImage = `url('${images[randomIndex]}')`;
+        }
+        setInterval(changeBackground, 10000); // Alle 10 Sek
+        changeBackground(); // Startbild
+
+        function update() {
+            const now = new Date();
+            const tag = now.getDay();
+            const min = now.getHours() * 60 + now.getMinutes();
+            const sec = now.getSeconds();
+
+            // 1. Uhrzeit & Datum
+            document.getElementById('uhrzeit').innerText = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('datum-tag').innerText = now.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+
+            // 2. Sommerferien (Monate, Tage, Stunden, Minuten, Sekunden)
+            const ferienStart = new Date(2026, 6, 6);
+            let diffMs = ferienStart - now;
+            if (diffMs > 0) {
+                let s = Math.floor(diffMs / 1000);
+                const mon = Math.floor(s / (30 * 24 * 3600)); s %= (30 * 24 * 3600);
+                const tg = Math.floor(s / (24 * 3600)); s %= (24 * 3600);
+                const std = Math.floor(s / 3600); s %= 3600;
+                const m = Math.floor(s / 60); const sek = s % 60;
+                document.getElementById('ferien-text').innerText = `${mon}m ${tg}d ${std}h ${m}min ${sek}s`;
+            } else {
+                document.getElementById('ferien-text').innerText = "SCHÖNE FERIEN! ☀️";
+            }
+
+            // 3. Stundenplan 7B
+            const timetable = {
+                1: [{s:490, e:535, n:"D"}, {s:535, e:580, n:"D"}, {s:610, e:655, n:"MA"}, {s:655, e:700, n:"G"}, {s:755, e:800, n:"F"}, {s:800, e:845, n:"F"}, {s:845, e:890, n:"E"}],
+                2: [{s:490, e:535, n:"F"}, {s:535, e:580, n:"F"}, {s:610, e:655, n:"D"}, {s:655, e:700, n:"D"}, {s:755, e:800, n:"NMG"}, {s:800, e:845, n:"NMG"}],
+                3: [{s:490, e:535, n:"MA"}, {s:535, e:580, n:"MA"}, {s:610, e:655, n:"E"}, {s:655, e:700, n:"BG"}, {s:755, e:800, n:"TTG"}, {s:800, e:845, n:"TTG"}],
+                4: [{s:490, e:535, n:"NMG"}, {s:535, e:580, n:"NMG"}, {s:610, e:655, n:"E"}, {s:655, e:700, n:"E"}, {s:755, e:800, n:"MU"}, {s:800, e:845, n:"MU"}],
+                5: [{s:490, e:535, n:"E"}, {s:535, e:580, n:"E"}, {s:610, e:655, n:"SP"}, {s:655, e:700, n:"SP"}, {s:755, e:800, n:"WAHL"}, {s:800, e:845, n:"WAHL"}]
+            };
+
+            const lessons = timetable[tag] || [];
+            let current = "FREI", next = "-", target = null, label = "Schulfrei";
+
+            for (let i = 0; i < lessons.length; i++) {
+                if (min >= lessons[i].s && min < lessons[i].e) {
+                    current = lessons[i].n;
+                    next = lessons[i+1] ? lessons[i+1].n : "Schulschluss";
+                    target = lessons[i].e * 60;
+                    label = "Lektion endet in:";
+                    break;
+                } else if (min < lessons[i].s) {
+                    current = "PAUSE";
+                    next = lessons[i].n;
+                    target = lessons[i].s * 60;
+                    label = "Pause endet in:";
+                    break;
+                }
+            }
+
+            if (target) {
+                const diff = target - (min * 60 + sec);
+                const m = Math.floor(diff / 60); const s = diff % 60;
+                document.getElementById('countdown').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+                document.getElementById('timer-label').innerText = label;
+            } else {
+                document.getElementById('countdown').innerText = "FREI";
+                document.getElementById('timer-label').innerText = "Schulfrei";
+            }
+            document.getElementById('current-subject').innerText = current;
+            document.getElementById('next-subject').innerText = next;
+        }
+
+        setInterval(update, 1000);
+        update();
+    </script>
+</body>
+</html>
